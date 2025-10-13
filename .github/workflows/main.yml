@@ -1,0 +1,77 @@
+name: Deploy Flask App to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1️⃣ Checkout the repository in GitHub Actions environment
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      # 2️⃣ Set up Python (for CI validation, optional)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3️⃣ Install dependencies locally (optional, for test validation)
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt || true
+
+      # 4️⃣ Deploy to EC2 via SSH
+      - name: Deploy Flask App on EC2
+        uses: appleboy/ssh-action@v0.1.10
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+
+            echo "=== Updating system and installing dependencies ==="
+            sudo apt-get update -y
+            sudo apt-get install -y python3-venv python3-pip git
+
+            echo "=== Setting up application directory ==="
+            cd /home/ubuntu
+
+            # Clone repo if missing, else pull latest
+            if [ ! -d "/home/ubuntu/Flask-Admin-Dashboard" ]; then
+              git clone https://github.com/kishoreuppathala5283/Flask-Admin-Dashboard.git
+            fi
+
+            cd Flask-Admin-Dashboard
+            git fetch origin
+            git reset --hard origin/main
+
+            echo "=== Creating and activating virtual environment ==="
+            if [ ! -d "venv" ]; then
+              python3 -m venv venv
+            fi
+            source venv/bin/activate
+
+            echo "=== Installing requirements ==="
+            pip install --upgrade pip
+            pip install -r requirements.txt
+
+            echo "=== Setting permissions and running Flask app ==="
+            chmod +x app.py
+
+            # Stop existing Flask app if running
+            if pgrep -f "app.py" > /dev/null; then
+              pkill -f "app.py"
+            fi
+
+            # Start app in background using nohup
+            nohup ./app.py > flask.log 2>&1 &
+
+            echo "=== Flask app deployed successfully! ==="
