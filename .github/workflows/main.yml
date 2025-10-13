@@ -66,12 +66,5 @@ jobs:
             echo "=== Setting permissions and running Flask app ==="
             chmod +x app.py
 
-            # Stop existing Flask app if running
-            if pgrep -f "app.py" > /dev/null; then
-              pkill -f "app.py"
-            fi
-
-            # Start app in background using nohup
-            nohup ./app.py > flask.log 2>&1 &
-
-            echo "=== Flask app deployed successfully! ==="
+               # Restart Flask service
+            sudo systemctl restart flaskapp || echo "Service not created yet"
